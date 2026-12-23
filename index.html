@@ -1,0 +1,1505 @@
+<!DOCTYPE html>
+<html lang="de" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zirkeltraining Timer – Eigengewicht</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Sanfte Übergänge für den Fortschrittsring und Phasenfarben */
+    .progress-ring-circle {
+      transition: stroke-dashoffset 0.15s linear, stroke 0.35s ease;
+      transform: rotate(-90deg);
+      transform-origin: 50% 50%;
+    }
+    /* Custom Scrollbar für die Übungsliste */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.5);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(71, 85, 105, 0.7);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.9);
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans min-h-screen antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- Kopfbereich -->
+  <header class="border-b border-slate-800/80 bg-slate-900/70 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/20 shrink-0">
+          <svg class="w-6 h-6 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white leading-tight">
+            Zirkeltraining Timer
+          </h1>
+          <p class="text-xs text-slate-400 hidden sm:block">
+            Eigengewicht-Workout • Präzises Intervall- &amp; Rundentraining
+          </p>
+        </div>
+      </div>
+
+      <!-- Gesamtdauer & Ton-Schalter -->
+      <div class="flex items-center gap-2.5 sm:gap-3">
+        <div class="px-3 py-1.5 rounded-xl bg-slate-800/90 border border-slate-700/70 text-right">
+          <span class="block text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Gesamtdauer</span>
+          <span id="totalDurationDisplay" class="text-sm sm:text-base font-bold text-emerald-400 tabular-nums">12:00</span>
+        </div>
+
+        <button id="muteBtn" type="button" aria-label="Ton umschalten"
+          class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-700/80 text-slate-200 transition flex items-center gap-2 cursor-pointer"
+          title="Ton an/aus">
+          <svg id="soundOnIcon" class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+          </svg>
+          <svg id="soundOffIcon" class="w-5 h-5 text-rose-400 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+          </svg>
+          <span id="muteLabel" class="text-xs font-semibold hidden md:inline">Ton an</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hauptbereich -->
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+    <!-- Linke Spalte: Großer Live-Timer (7 Spalten auf Desktop) -->
+    <section id="timerCard"
+      class="lg:col-span-7 rounded-3xl bg-slate-900 border border-slate-800 p-5 sm:p-8 shadow-2xl transition-colors duration-300 flex flex-col items-center justify-between relative overflow-hidden">
+
+      <!-- Subtiler Hintergrund-Glow je nach Phase -->
+      <div id="phaseGlow"
+        class="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-80 h-80 rounded-full bg-emerald-500/15 blur-3xl transition-colors duration-500">
+      </div>
+
+      <!-- Status-Zeile: Phase & Rundenanzeige -->
+      <div class="w-full flex items-center justify-between gap-2 z-10 mb-4">
+        <span id="phaseBadge"
+          class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 transition-colors">
+          <span id="phaseDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+          <span id="phaseLabel">Bereit</span>
+        </span>
+
+        <div class="px-3.5 py-1.5 rounded-full bg-slate-800/90 border border-slate-700/80 text-xs sm:text-sm font-bold text-slate-200 tabular-nums">
+          Runde <span id="currentRoundDisplay" class="text-white">1</span> / <span id="totalRoundsDisplay">3</span>
+        </div>
+      </div>
+
+      <!-- Aktuelle Übung -->
+      <div class="text-center z-10 my-2 px-2">
+        <p class="text-xs uppercase tracking-widest text-slate-400 font-semibold mb-1">Aktuelle Übung</p>
+        <h2 id="currentExerciseDisplay" class="text-2xl sm:text-4xl font-black text-white tracking-tight min-h-[2.25rem] sm:min-h-[2.75rem]">
+          Liegestütze
+        </h2>
+      </div>
+
+      <!-- Kreisförmiger Countdown -->
+      <div class="relative w-60 h-60 sm:w-72 sm:h-72 my-4 flex items-center justify-center z-10">
+        <svg class="w-full h-full" viewBox="0 0 260 260">
+          <!-- Hintergrund-Kreis -->
+          <circle cx="130" cy="130" r="112" fill="none" stroke="rgba(30, 41, 59, 0.9)" stroke-width="14" />
+          <!-- Fortschritts-Kreis -->
+          <circle id="progressRing" class="progress-ring-circle" cx="130" cy="130" r="112" fill="none"
+            stroke="#10b981" stroke-width="14" stroke-linecap="round"
+            stroke-dasharray="703.72" stroke-dashoffset="0" />
+        </svg>
+
+        <!-- Zeit & Schritt-Info in der Kreismitte -->
+        <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+          <span id="timeDisplay" class="text-6xl sm:text-7xl font-black tracking-tighter text-white tabular-nums leading-none">
+            00:45
+          </span>
+          <span id="stepCounterDisplay" class="mt-2.5 text-xs sm:text-sm font-semibold text-slate-400">
+            Übung 1 von 4
+          </span>
+        </div>
+      </div>
+
+      <!-- Vorschau nächste Übung / Gesamt-Fortschritt -->
+      <div class="w-full rounded-2xl bg-slate-950/70 border border-slate-800/90 px-4 py-3 mb-5 flex items-center justify-between gap-3 z-10">
+        <div class="min-w-0">
+          <span class="block text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Als Nächstes</span>
+          <span id="nextUpDisplay" class="block text-sm sm:text-base font-bold text-slate-200 truncate">
+            Pause (15s) → Kniebeugen
+          </span>
+        </div>
+        <div class="text-right shrink-0">
+          <span class="block text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Restzeit gesamt</span>
+          <span id="remainingWorkoutDisplay" class="text-sm sm:text-base font-bold text-slate-300 tabular-nums">12:00</span>
+        </div>
+      </div>
+
+      <!-- Haupt-Steuerungsbuttons -->
+      <div class="w-full grid grid-cols-3 gap-3 z-10">
+        <!-- Zurücksetzen -->
+        <button id="resetBtn" type="button"
+          class="py-3.5 px-4 rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-[0.98] text-slate-200 font-semibold text-sm sm:text-base border border-slate-700/80 transition flex items-center justify-center gap-2 cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          <span>Reset</span>
+        </button>
+
+        <!-- Start / Pause -->
+        <button id="startPauseBtn" type="button"
+          class="py-3.5 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-slate-950 font-extrabold text-sm sm:text-base shadow-lg shadow-emerald-500/25 transition flex items-center justify-center gap-2 cursor-pointer">
+          <svg id="playIcon" class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M8 5v14l11-7z" />
+          </svg>
+          <svg id="pauseIcon" class="w-5 h-5 hidden" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
+          </svg>
+          <span id="startPauseLabel">Start</span>
+        </button>
+
+        <!-- Weiter / Überspringen -->
+        <button id="skipBtn" type="button"
+          class="py-3.5 px-4 rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-[0.98] text-slate-200 font-semibold text-sm sm:text-base border border-slate-700/80 transition flex items-center justify-center gap-2 cursor-pointer">
+          <span>Weiter</span>
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 5l7 7-7 7M5 5l7 7-7 7" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Screen Wake Lock Steuerung & Status-Anzeige -->
+      <div class="w-full mt-4 pt-3.5 border-t border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 z-10 text-xs">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="wakeLockIndicatorDot" class="w-2.5 h-2.5 rounded-full bg-slate-500 shrink-0 transition-colors"></span>
+          <span id="wakeLockStatusText" class="text-slate-400 leading-snug">
+            Display-Schutz bereit (aktiviert sich beim Start)
+          </span>
+        </div>
+
+        <label class="inline-flex items-center gap-2 cursor-pointer select-none shrink-0 self-start sm:self-auto">
+          <input id="wakeLockToggle" type="checkbox" checked class="sr-only peer" />
+          <div class="relative w-9 h-5 bg-slate-700 rounded-full peer peer-checked:bg-emerald-500 transition-colors after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4"></div>
+          <span class="font-medium text-slate-300">Display aktiv halten (Wake Lock)</span>
+        </label>
+      </div>
+    </section>
+
+    <!-- Rechte Spalte: Einstellungen & Übungsliste (5 Spalten auf Desktop) -->
+    <div class="lg:col-span-5 flex flex-col gap-6">
+
+      <!-- Intervall-Einstellungen -->
+      <section class="rounded-3xl bg-slate-900 border border-slate-800 p-5 sm:p-6 shadow-xl">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+            <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+            </svg>
+            <span>Intervall-Einstellungen</span>
+          </h3>
+          <button id="restoreDefaultsBtn" type="button"
+            class="text-xs font-semibold text-slate-400 hover:text-emerald-400 transition cursor-pointer">
+            Standardwerte
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <!-- Anzahl der Runden -->
+          <div class="rounded-2xl bg-slate-950/70 border border-slate-800/90 p-3.5">
+            <label for="roundsInput" class="block text-xs font-semibold text-slate-400 mb-2">
+              Anzahl der Runden
+            </label>
+            <div class="flex items-center justify-between gap-2">
+              <button type="button" data-target="roundsInput" data-step="-1"
+                class="stepper-btn w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-white font-bold flex items-center justify-center cursor-pointer">−</button>
+              <input id="roundsInput" type="number" min="1" max="50" value="3"
+                class="w-full text-center bg-transparent text-lg font-extrabold text-white focus:outline-none tabular-nums" />
+              <button type="button" data-target="roundsInput" data-step="1"
+                class="stepper-btn w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-white font-bold flex items-center justify-center cursor-pointer">+</button>
+            </div>
+          </div>
+
+          <!-- Belastung pro Übung -->
+          <div class="rounded-2xl bg-slate-950/70 border border-slate-800/90 p-3.5">
+            <label for="workInput" class="block text-xs font-semibold text-emerald-400 mb-2">
+              Belastung (Sek.)
+            </label>
+            <div class="flex items-center justify-between gap-2">
+              <button type="button" data-target="workInput" data-step="-5"
+                class="stepper-btn w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-white font-bold flex items-center justify-center cursor-pointer">−</button>
+              <input id="workInput" type="number" min="5" max="600" value="45"
+                class="w-full text-center bg-transparent text-lg font-extrabold text-white focus:outline-none tabular-nums" />
+              <button type="button" data-target="workInput" data-step="5"
+                class="stepper-btn w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-white font-bold flex items-center justify-center cursor-pointer">+</button>
+            </div>
+          </div>
+
+          <!-- Pause zwischen den Übungen -->
+          <div class="rounded-2xl bg-slate-950/70 border border-slate-800/90 p-3.5">
+            <label for="restInput" class="block text-xs font-semibold text-sky-400 mb-2">
+              Übungspause (Sek.)
+            </label>
+            <div class="flex items-center justify-between gap-2">
+              <button type="button" data-target="restInput" data-step="-5"
+                class="stepper-btn w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-white font-bold flex items-center justify-center cursor-pointer">−</button>
+              <input id="restInput" type="number" min="0" max="600" value="15"
+                class="w-full text-center bg-transparent text-lg font-extrabold text-white focus:outline-none tabular-nums" />
+              <button type="button" data-target="restInput" data-step="5"
+                class="stepper-btn w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-white font-bold flex items-center justify-center cursor-pointer">+</button>
+            </div>
+          </div>
+
+          <!-- Übergang / Pause zwischen den Runden -->
+          <div class="rounded-2xl bg-slate-950/70 border border-slate-800/90 p-3.5">
+            <label for="roundRestInput" class="block text-xs font-semibold text-violet-400 mb-2">
+              Rundenübergang (Sek.)
+            </label>
+            <div class="flex items-center justify-between gap-2">
+              <button type="button" data-target="roundRestInput" data-step="-5"
+                class="stepper-btn w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-white font-bold flex items-center justify-center cursor-pointer">−</button>
+              <input id="roundRestInput" type="number" min="0" max="600" value="45"
+                class="w-full text-center bg-transparent text-lg font-extrabold text-white focus:outline-none tabular-nums" />
+              <button type="button" data-target="roundRestInput" data-step="5"
+                class="stepper-btn w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-white font-bold flex items-center justify-center cursor-pointer">+</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Editierbare Übungsliste -->
+      <section class="rounded-3xl bg-slate-900 border border-slate-800 p-5 sm:p-6 shadow-xl">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <h3 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+            <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M4 14h16M4 18h16" />
+            </svg>
+            <span>Übungsplan pro Runde</span>
+          </h3>
+          <span id="roundExerciseCountBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700/70 tabular-nums">
+            0 Übungen
+          </span>
+        </div>
+
+        <!-- Runden-Tabs -->
+        <div id="roundTabs" class="flex items-center gap-1.5 overflow-x-auto pb-2 mb-3" role="tablist" aria-label="Rundenauswahl">
+          <!-- Wird dynamisch per JavaScript gerendert -->
+        </div>
+
+        <!-- Aktionen für die ausgewählte Runde -->
+        <div class="flex flex-wrap items-center gap-2 mb-3">
+          <button id="copyRoundToAllBtn" type="button"
+            class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-xs font-semibold text-slate-200 border border-slate-700/80 transition cursor-pointer">
+            Auf alle Runden kopieren
+          </button>
+          <button id="copyRoundToNextBtn" type="button"
+            class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-xs font-semibold text-slate-200 border border-slate-700/80 transition cursor-pointer">
+            Auf nächste Runde
+          </button>
+          <button id="shuffleRoundBtn" type="button"
+            class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-xs font-semibold text-emerald-300 border border-emerald-500/30 transition cursor-pointer">
+            Zufällig mischen
+          </button>
+        </div>
+
+        <!-- Übung aus dem 8er-Pool per Dropdown hinzufügen -->
+        <form id="addExerciseForm" class="flex gap-2 mb-4">
+          <select id="exercisePoolSelect" aria-label="Übung aus Pool wählen"
+            class="flex-1 rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500 transition cursor-pointer">
+            <!-- Wird dynamisch aus EXERCISE_POOL befüllt -->
+          </select>
+          <button type="submit"
+            class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 font-bold text-sm transition shrink-0 cursor-pointer">
+            + Hinzufügen
+          </button>
+        </form>
+
+        <!-- Liste der Übungen der aktiven Runde (inkl. Drag & Drop) -->
+        <ul id="exerciseList" class="space-y-2 max-h-72 overflow-y-auto pr-1">
+          <!-- Wird dynamisch per JavaScript gerendert -->
+        </ul>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- Dezente Toast-Meldung (statt alert()) -->
+  <div id="toastMessage"
+    class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-slate-800 border border-slate-700 text-slate-100 text-xs sm:text-sm font-semibold shadow-xl opacity-0 pointer-events-none transition-all duration-300 translate-y-2">
+  </div>
+
+  <script>
+    /**
+     * Zirkeltraining Timer – Eigengewicht
+     * Vollständige Logik für Intervalle, Runden, Übungspläne pro Runde, Drag & Drop,
+     * localStorage-Persistenz, Web Audio Signale & Screen Wake Lock
+     */
+
+    const STORAGE_KEY = 'zirkeltraining_timer_config_v1';
+
+    // Fester vordefinierter Übungspool (genau diese 8 Übungen)
+    const EXERCISE_POOL = [
+      'Kniebeuge',
+      'Ausfallschritt',
+      'Hüftbrücke',
+      'Wadenheben',
+      'Liegestütze',
+      'Unteramstütz mit Tap',
+      'Superman',
+      'Bergsteiger'
+    ];
+
+    // Standard-Konfiguration
+    const DEFAULTS = {
+      rounds: 3,
+      workSec: 45,
+      restSec: 15,
+      roundRestSec: 45,
+      roundPlans: [
+        ['Kniebeuge', 'Liegestütze', 'Hüftbrücke', 'Bergsteiger'],
+        ['Ausfallschritt', 'Unteramstütz mit Tap', 'Wadenheben', 'Superman'],
+        ['Kniebeuge', 'Liegestütze', 'Ausfallschritt', 'Bergsteiger']
+      ],
+      keepScreenAwake: true
+    };
+
+    // Anwendungszustand
+    const state = {
+      rounds: DEFAULTS.rounds,
+      workSec: DEFAULTS.workSec,
+      restSec: DEFAULTS.restSec,
+      roundRestSec: DEFAULTS.roundRestSec,
+      roundPlans: DEFAULTS.roundPlans.map((plan) => [...plan]),
+      selectedRoundTab: 0, // 0-basiert für den Editor
+
+      // Ablaufplan (Array aus Schritten: { type, duration, round, exerciseIndex, roundExercisesCount, title })
+      schedule: [],
+      currentStepIndex: 0,
+      remainingSec: DEFAULTS.workSec,
+      isRunning: false,
+      isFinished: false,
+      intervalId: null,
+      lastTickTimestamp: null,
+      lastBeepSecond: null,
+
+      // Drag & Drop Zustand
+      draggedExerciseIndex: null,
+
+      // Audio
+      isMuted: false,
+      audioCtx: null,
+
+      // Screen Wake Lock
+      keepScreenAwake: DEFAULTS.keepScreenAwake,
+      wakeLockSentinel: null,
+      wakeLockSupported: 'wakeLock' in navigator,
+      wakeLockBlocked: false
+    };
+
+    // DOM-Referenzen
+    const dom = {
+      // Timer & Phasen
+      timerCard: document.getElementById('timerCard'),
+      phaseGlow: document.getElementById('phaseGlow'),
+      phaseBadge: document.getElementById('phaseBadge'),
+      phaseDot: document.getElementById('phaseDot'),
+      phaseLabel: document.getElementById('phaseLabel'),
+      currentRoundDisplay: document.getElementById('currentRoundDisplay'),
+      totalRoundsDisplay: document.getElementById('totalRoundsDisplay'),
+      currentExerciseDisplay: document.getElementById('currentExerciseDisplay'),
+      progressRing: document.getElementById('progressRing'),
+      timeDisplay: document.getElementById('timeDisplay'),
+      stepCounterDisplay: document.getElementById('stepCounterDisplay'),
+      nextUpDisplay: document.getElementById('nextUpDisplay'),
+      remainingWorkoutDisplay: document.getElementById('remainingWorkoutDisplay'),
+      totalDurationDisplay: document.getElementById('totalDurationDisplay'),
+
+      // Buttons
+      startPauseBtn: document.getElementById('startPauseBtn'),
+      startPauseLabel: document.getElementById('startPauseLabel'),
+      playIcon: document.getElementById('playIcon'),
+      pauseIcon: document.getElementById('pauseIcon'),
+      resetBtn: document.getElementById('resetBtn'),
+      skipBtn: document.getElementById('skipBtn'),
+      muteBtn: document.getElementById('muteBtn'),
+      soundOnIcon: document.getElementById('soundOnIcon'),
+      soundOffIcon: document.getElementById('soundOffIcon'),
+      muteLabel: document.getElementById('muteLabel'),
+      restoreDefaultsBtn: document.getElementById('restoreDefaultsBtn'),
+
+      // Einstellungen
+      roundsInput: document.getElementById('roundsInput'),
+      workInput: document.getElementById('workInput'),
+      restInput: document.getElementById('restInput'),
+      roundRestInput: document.getElementById('roundRestInput'),
+
+      // Runden-Übungspläne
+      roundTabs: document.getElementById('roundTabs'),
+      roundExerciseCountBadge: document.getElementById('roundExerciseCountBadge'),
+      copyRoundToAllBtn: document.getElementById('copyRoundToAllBtn'),
+      copyRoundToNextBtn: document.getElementById('copyRoundToNextBtn'),
+      shuffleRoundBtn: document.getElementById('shuffleRoundBtn'),
+      addExerciseForm: document.getElementById('addExerciseForm'),
+      exercisePoolSelect: document.getElementById('exercisePoolSelect'),
+      exerciseList: document.getElementById('exerciseList'),
+
+      // Wake Lock
+      wakeLockToggle: document.getElementById('wakeLockToggle'),
+      wakeLockIndicatorDot: document.getElementById('wakeLockIndicatorDot'),
+      wakeLockStatusText: document.getElementById('wakeLockStatusText'),
+
+      // Toast
+      toastMessage: document.getElementById('toastMessage')
+    };
+
+    // Kreis-Umfang für SVG Fortschrittsring (r = 112 -> 2 * PI * 112 ≈ 703.72)
+    const RING_CIRCUMFERENCE = 2 * Math.PI * 112;
+    dom.progressRing.style.strokeDasharray = `${RING_CIRCUMFERENCE}`;
+
+    /**
+     * Erzeugt einen sinnvollen Standard-Übungsplan für eine neue Runde aus EXERCISE_POOL
+     */
+    function createDefaultRoundPlan(roundIndex) {
+      const count = 4;
+      const plan = [];
+      for (let i = 0; i < count; i++) {
+        plan.push(EXERCISE_POOL[(roundIndex * 2 + i) % EXERCISE_POOL.length]);
+      }
+      return plan;
+    }
+
+    /**
+     * Stellt sicher, dass state.roundPlans exakt state.rounds Einträge hat,
+     * wobei bestehende Pläne erhalten bleiben und neue Runden sinnvoll befüllt werden.
+     */
+    function ensureRoundPlansLength() {
+      const targetRounds = Math.max(1, state.rounds);
+      while (state.roundPlans.length < targetRounds) {
+        const newIdx = state.roundPlans.length;
+        state.roundPlans.push(createDefaultRoundPlan(newIdx));
+      }
+      if (state.roundPlans.length > targetRounds) {
+        state.roundPlans = state.roundPlans.slice(0, targetRounds);
+      }
+      if (state.selectedRoundTab >= targetRounds) {
+        state.selectedRoundTab = targetRounds - 1;
+      }
+      if (state.selectedRoundTab < 0) {
+        state.selectedRoundTab = 0;
+      }
+    }
+
+    /**
+     * Speichert Konfiguration im localStorage
+     */
+    function saveConfigToStorage() {
+      try {
+        const payload = {
+          rounds: state.rounds,
+          workSec: state.workSec,
+          restSec: state.restSec,
+          roundRestSec: state.roundRestSec,
+          roundPlans: state.roundPlans,
+          keepScreenAwake: state.keepScreenAwake
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      } catch (err) {
+        // Storage-Fehler (z. B. privater Modus / Quota) still abfangen
+      }
+    }
+
+    /**
+     * Lädt gespeicherte Konfiguration aus localStorage und validiert sie
+     */
+    function loadConfigFromStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return;
+
+        if (typeof parsed.rounds === 'number') {
+          state.rounds = Math.max(1, Math.min(50, Math.round(parsed.rounds)));
+        }
+        if (typeof parsed.workSec === 'number') {
+          state.workSec = Math.max(5, Math.min(600, Math.round(parsed.workSec)));
+        }
+        if (typeof parsed.restSec === 'number') {
+          state.restSec = Math.max(0, Math.min(600, Math.round(parsed.restSec)));
+        }
+        if (typeof parsed.roundRestSec === 'number') {
+          state.roundRestSec = Math.max(0, Math.min(600, Math.round(parsed.roundRestSec)));
+        }
+        if (Array.isArray(parsed.roundPlans) && parsed.roundPlans.length > 0) {
+          state.roundPlans = parsed.roundPlans.map((plan, idx) => {
+            if (!Array.isArray(plan)) return createDefaultRoundPlan(idx);
+            const filtered = plan.filter((ex) => typeof ex === 'string' && EXERCISE_POOL.includes(ex));
+            return filtered.length > 0 ? filtered : createDefaultRoundPlan(idx);
+          });
+        }
+        if (typeof parsed.keepScreenAwake === 'boolean') {
+          state.keepScreenAwake = parsed.keepScreenAwake;
+        }
+
+        ensureRoundPlansLength();
+      } catch (err) {
+        // Bei korruptem JSON auf Defaults bleiben
+      }
+    }
+
+    /**
+     * Hilfsfunktion: Sekunden als MM:SS formatieren
+     */
+    function formatTime(totalSeconds) {
+      const safeSec = Math.max(0, Math.ceil(totalSeconds));
+      const mins = Math.floor(safeSec / 60);
+      const secs = safeSec % 60;
+      return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    /**
+     * Dezente Benachrichtigung anzeigen
+     */
+    let toastTimeout = null;
+    function showToast(message) {
+      dom.toastMessage.textContent = message;
+      dom.toastMessage.classList.remove('opacity-0', 'translate-y-2');
+      dom.toastMessage.classList.add('opacity-100', 'translate-y-0');
+
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        dom.toastMessage.classList.add('opacity-0', 'translate-y-2');
+        dom.toastMessage.classList.remove('opacity-100', 'translate-y-0');
+      }, 2400);
+    }
+
+    /**
+     * Web Audio API Synthesizer für Beep-Signale
+     */
+    function initAudioContext() {
+      if (!state.audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          state.audioCtx = new AudioContextClass();
+        }
+      }
+      if (state.audioCtx && state.audioCtx.state === 'suspended') {
+        state.audioCtx.resume().catch(() => {});
+      }
+    }
+
+    function playTone(frequency = 660, durationMs = 140, type = 'sine', volume = 0.22, delaySec = 0) {
+      if (state.isMuted) return;
+      try {
+        initAudioContext();
+        if (!state.audioCtx) return;
+
+        const now = state.audioCtx.currentTime + delaySec;
+        const osc = state.audioCtx.createOscillator();
+        const gain = state.audioCtx.createGain();
+
+        osc.type = type;
+        osc.frequency.setValueAtTime(frequency, now);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(volume, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + durationMs / 1000);
+
+        osc.connect(gain);
+        gain.connect(state.audioCtx.destination);
+
+        osc.start(now);
+        osc.stop(now + durationMs / 1000 + 0.02);
+      } catch (err) {
+        // Audio-Fehler still abfangen
+      }
+    }
+
+    function playCountdownBeep() {
+      playTone(580, 110, 'sine', 0.2);
+    }
+
+    function playPhaseChangeSound(nextType) {
+      if (nextType === 'work') {
+        playTone(784, 130, 'triangle', 0.26, 0);
+        playTone(1046.5, 220, 'triangle', 0.28, 0.14);
+      } else if (nextType === 'rest' || nextType === 'roundRest') {
+        playTone(523.25, 160, 'sine', 0.22, 0);
+        playTone(392, 240, 'sine', 0.22, 0.16);
+      } else if (nextType === 'finished') {
+        playTone(523.25, 140, 'triangle', 0.26, 0);
+        playTone(659.25, 140, 'triangle', 0.26, 0.15);
+        playTone(783.99, 140, 'triangle', 0.26, 0.30);
+        playTone(1046.5, 360, 'triangle', 0.3, 0.45);
+      }
+    }
+
+    /**
+     * Screen Wake Lock API: Anfordern, Freigeben & Status-UI aktualisieren
+     */
+    async function requestWakeLock() {
+      if (!state.wakeLockSupported || !state.keepScreenAwake || !state.isRunning) {
+        updateWakeLockUI();
+        return;
+      }
+
+      if (state.wakeLockSentinel && !state.wakeLockSentinel.released) {
+        updateWakeLockUI();
+        return;
+      }
+
+      try {
+        state.wakeLockSentinel = await navigator.wakeLock.request('screen');
+        state.wakeLockBlocked = false;
+
+        state.wakeLockSentinel.addEventListener('release', () => {
+          state.wakeLockSentinel = null;
+          updateWakeLockUI();
+        });
+      } catch (err) {
+        state.wakeLockSentinel = null;
+        state.wakeLockBlocked = true;
+      }
+
+      updateWakeLockUI();
+    }
+
+    async function releaseWakeLock() {
+      if (state.wakeLockSentinel) {
+        try {
+          await state.wakeLockSentinel.release();
+        } catch (err) {
+          // Fehler beim Freigeben ignorieren
+        } finally {
+          state.wakeLockSentinel = null;
+        }
+      }
+      updateWakeLockUI();
+    }
+
+    function updateWakeLockUI() {
+      if (!state.wakeLockSupported) {
+        dom.wakeLockIndicatorDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0';
+        dom.wakeLockStatusText.className = 'text-amber-300/90 leading-snug';
+        dom.wakeLockStatusText.textContent = 'Browser unterstützt kein Wake Lock – bitte Display-Timeout erhöhen';
+        return;
+      }
+
+      if (state.wakeLockBlocked) {
+        dom.wakeLockIndicatorDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0';
+        dom.wakeLockStatusText.className = 'text-amber-300/90 leading-snug';
+        dom.wakeLockStatusText.textContent = 'Wake Lock blockiert (z. B. Energiesparmodus) – Display-Timeout prüfen';
+        return;
+      }
+
+      if (!state.keepScreenAwake) {
+        dom.wakeLockIndicatorDot.className = 'w-2.5 h-2.5 rounded-full bg-slate-500 shrink-0';
+        dom.wakeLockStatusText.className = 'text-slate-400 leading-snug';
+        dom.wakeLockStatusText.textContent = 'Display-Schutz deaktiviert (normale Bildschirm-Sperre)';
+        return;
+      }
+
+      if (state.wakeLockSentinel && !state.wakeLockSentinel.released && state.isRunning) {
+        dom.wakeLockIndicatorDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0';
+        dom.wakeLockStatusText.className = 'text-emerald-400 font-semibold leading-snug';
+        dom.wakeLockStatusText.textContent = 'Display bleibt an (Wake Lock aktiv)';
+      } else {
+        dom.wakeLockIndicatorDot.className = 'w-2.5 h-2.5 rounded-full bg-sky-400 shrink-0';
+        dom.wakeLockStatusText.className = 'text-slate-400 leading-snug';
+        dom.wakeLockStatusText.textContent = 'Display-Schutz bereit (wird beim Start aktiviert)';
+      }
+    }
+
+    /**
+     * Erstellt den kompletten Ablaufplan aus Runden, Zeiten und individuellen Runden-Übungsplänen
+     */
+    function buildSchedule() {
+      ensureRoundPlansLength();
+      const steps = [];
+      const totalRounds = Math.max(1, state.rounds);
+
+      for (let r = 1; r <= totalRounds; r++) {
+        const roundExercises = state.roundPlans[r - 1] || [];
+        if (roundExercises.length === 0) continue;
+
+        for (let i = 0; i < roundExercises.length; i++) {
+          // 1. Belastungsphase
+          steps.push({
+            type: 'work',
+            duration: Math.max(1, state.workSec),
+            round: r,
+            exerciseIndex: i,
+            roundExercisesCount: roundExercises.length,
+            title: roundExercises[i]
+          });
+
+          const isLastExerciseInRound = i === roundExercises.length - 1;
+          const isLastRound = r === totalRounds;
+
+          // 2. Übungspause oder Rundenübergang
+          if (!isLastExerciseInRound) {
+            if (state.restSec > 0) {
+              steps.push({
+                type: 'rest',
+                duration: state.restSec,
+                round: r,
+                exerciseIndex: i + 1,
+                roundExercisesCount: roundExercises.length,
+                title: 'Übungspause'
+              });
+            }
+          } else if (!isLastRound) {
+            const nextRoundExercises = state.roundPlans[r] || [];
+            if (nextRoundExercises.length > 0 && state.roundRestSec > 0) {
+              steps.push({
+                type: 'roundRest',
+                duration: state.roundRestSec,
+                round: r + 1,
+                exerciseIndex: 0,
+                roundExercisesCount: nextRoundExercises.length,
+                title: 'Rundenübergang'
+              });
+            }
+          }
+        }
+      }
+
+      state.schedule = steps;
+      updateTotalDurationDisplay();
+    }
+
+    /**
+     * Berechnet und aktualisiert die geschätzte Gesamtdauer
+     */
+    function updateTotalDurationDisplay() {
+      const totalSec = state.schedule.reduce((acc, step) => acc + step.duration, 0);
+      dom.totalDurationDisplay.textContent = formatTime(totalSec);
+    }
+
+    /**
+     * Berechnet die verbleibende Restzeit des gesamten Workouts
+     */
+    function getRemainingWorkoutSeconds() {
+      if (state.isFinished || state.schedule.length === 0) return 0;
+      let total = Math.ceil(state.remainingSec);
+      for (let i = state.currentStepIndex + 1; i < state.schedule.length; i++) {
+        total += state.schedule[i].duration;
+      }
+      return total;
+    }
+
+    /**
+     * Aktualisiert die komplette Timer-Oberfläche inklusive Phasenfarben
+     */
+    function updateUI() {
+      dom.totalRoundsDisplay.textContent = state.rounds;
+
+      // Start/Pause Button Optik
+      if (state.isRunning) {
+        dom.startPauseLabel.textContent = 'Pause';
+        dom.playIcon.classList.add('hidden');
+        dom.pauseIcon.classList.remove('hidden');
+        dom.startPauseBtn.className =
+          'py-3.5 px-4 rounded-2xl bg-amber-400 hover:bg-amber-300 active:scale-[0.98] text-slate-950 font-extrabold text-sm sm:text-base shadow-lg shadow-amber-400/20 transition flex items-center justify-center gap-2 cursor-pointer';
+      } else {
+        dom.startPauseLabel.textContent = state.isFinished
+          ? 'Nochmal'
+          : (state.currentStepIndex > 0 || state.remainingSec < (state.schedule[0]?.duration || 0) ? 'Weiter' : 'Start');
+        dom.playIcon.classList.remove('hidden');
+        dom.pauseIcon.classList.add('hidden');
+        dom.startPauseBtn.className =
+          'py-3.5 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-slate-950 font-extrabold text-sm sm:text-base shadow-lg shadow-emerald-500/25 transition flex items-center justify-center gap-2 cursor-pointer';
+      }
+
+      // Zustand: Workout abgeschlossen
+      if (state.isFinished) {
+        dom.phaseLabel.textContent = 'Fertig!';
+        dom.phaseBadge.className =
+          'inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-bold uppercase tracking-wider bg-amber-500/15 text-amber-300 border border-amber-500/30 transition-colors';
+        dom.phaseDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
+        dom.phaseGlow.className =
+          'pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-80 h-80 rounded-full bg-amber-500/20 blur-3xl transition-colors duration-500';
+        dom.progressRing.style.stroke = '#f59e0b';
+        dom.progressRing.style.strokeDashoffset = '0';
+
+        dom.currentRoundDisplay.textContent = state.rounds;
+        dom.currentExerciseDisplay.textContent = 'Workout abgeschlossen!';
+        dom.timeDisplay.textContent = '00:00';
+        dom.stepCounterDisplay.textContent = `${state.rounds} Runden geschafft`;
+        dom.nextUpDisplay.textContent = 'Stark durchgezogen! Drücke Reset für eine neue Einheit.';
+        dom.remainingWorkoutDisplay.textContent = '00:00';
+        highlightActiveExerciseInList(null);
+        return;
+      }
+
+      const currentStep = state.schedule[state.currentStepIndex];
+      if (!currentStep) {
+        dom.currentExerciseDisplay.textContent = 'Keine Übungen geplant';
+        dom.timeDisplay.textContent = '00:00';
+        dom.stepCounterDisplay.textContent = 'Bitte Übung hinzufügen';
+        dom.nextUpDisplay.textContent = '—';
+        dom.remainingWorkoutDisplay.textContent = '00:00';
+        return;
+      }
+
+      // Phasen-Styling anwenden
+      if (currentStep.type === 'work') {
+        dom.phaseLabel.textContent = state.isRunning ? 'Belastung' : 'Bereit • Belastung';
+        dom.phaseBadge.className =
+          'inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 transition-colors';
+        dom.phaseDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+        dom.phaseGlow.className =
+          'pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-80 h-80 rounded-full bg-emerald-500/15 blur-3xl transition-colors duration-500';
+        dom.progressRing.style.stroke = '#10b981';
+        dom.currentExerciseDisplay.textContent = currentStep.title;
+      } else if (currentStep.type === 'rest') {
+        dom.phaseLabel.textContent = 'Übungspause';
+        dom.phaseBadge.className =
+          'inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-bold uppercase tracking-wider bg-sky-500/15 text-sky-400 border border-sky-500/30 transition-colors';
+        dom.phaseDot.className = 'w-2.5 h-2.5 rounded-full bg-sky-400';
+        dom.phaseGlow.className =
+          'pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-80 h-80 rounded-full bg-sky-500/15 blur-3xl transition-colors duration-500';
+        dom.progressRing.style.stroke = '#0ea5e9';
+        dom.currentExerciseDisplay.textContent = 'Kurze Erholung';
+      } else if (currentStep.type === 'roundRest') {
+        dom.phaseLabel.textContent = 'Rundenübergang';
+        dom.phaseBadge.className =
+          'inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-bold uppercase tracking-wider bg-violet-500/15 text-violet-400 border border-violet-500/30 transition-colors';
+        dom.phaseDot.className = 'w-2.5 h-2.5 rounded-full bg-violet-400';
+        dom.phaseGlow.className =
+          'pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-80 h-80 rounded-full bg-violet-500/20 blur-3xl transition-colors duration-500';
+        dom.progressRing.style.stroke = '#8b5cf6';
+        dom.currentExerciseDisplay.textContent = `Pause vor Runde ${currentStep.round}`;
+      }
+
+      // Runden- und Schrittanzeige
+      const displayRound = currentStep.type === 'roundRest' ? currentStep.round - 1 : currentStep.round;
+      dom.currentRoundDisplay.textContent = Math.max(1, displayRound);
+      dom.stepCounterDisplay.textContent = `Übung ${currentStep.exerciseIndex + 1} von ${currentStep.roundExercisesCount}`;
+
+      // Zeit & Fortschrittsring
+      dom.timeDisplay.textContent = formatTime(state.remainingSec);
+      const progressRatio = Math.max(0, Math.min(1, state.remainingSec / currentStep.duration));
+      const dashOffset = RING_CIRCUMFERENCE * (1 - progressRatio);
+      dom.progressRing.style.strokeDashoffset = `${dashOffset}`;
+
+      // Vorschau: Als Nächstes (inkl. Übergang über Rundenpause hinweg)
+      const nextStep = state.schedule[state.currentStepIndex + 1];
+      if (!nextStep) {
+        dom.nextUpDisplay.textContent = 'Letzter Abschnitt • Danach geschafft!';
+      } else if (nextStep.type === 'work') {
+        dom.nextUpDisplay.textContent = `Runde ${nextStep.round}: ${nextStep.title} (${nextStep.duration}s)`;
+      } else if (nextStep.type === 'rest') {
+        const afterRest = state.schedule[state.currentStepIndex + 2];
+        dom.nextUpDisplay.textContent = afterRest
+          ? `Pause (${nextStep.duration}s) → ${afterRest.title}`
+          : `Pause (${nextStep.duration}s)`;
+      } else if (nextStep.type === 'roundRest') {
+        const afterRoundRest = state.schedule[state.currentStepIndex + 2];
+        dom.nextUpDisplay.textContent = afterRoundRest
+          ? `Rundenübergang (${nextStep.duration}s) → Runde ${nextStep.round}: ${afterRoundRest.title}`
+          : `Rundenübergang (${nextStep.duration}s)`;
+      }
+
+      // Verbleibende Gesamtzeit
+      dom.remainingWorkoutDisplay.textContent = formatTime(getRemainingWorkoutSeconds());
+
+      // Aktive Übung in der Liste hervorheben (falls der Tab zur aktiven Runde passt)
+      highlightActiveExerciseInList(currentStep);
+    }
+
+    /**
+     * Hebt die aktuelle Übung in der rechten Übungsliste optisch hervor
+     */
+    function highlightActiveExerciseInList(currentStep) {
+      const items = dom.exerciseList.querySelectorAll('li[data-exercise-index]');
+      const activeRoundIdx = currentStep ? currentStep.round - 1 : -1;
+
+      items.forEach((li) => {
+        const idx = parseInt(li.dataset.exerciseIndex, 10);
+        const isActive =
+          !state.isFinished &&
+          currentStep &&
+          currentStep.type === 'work' &&
+          activeRoundIdx === state.selectedRoundTab &&
+          idx === currentStep.exerciseIndex;
+
+        if (isActive) {
+          li.classList.add('border-emerald-500/60', 'bg-emerald-500/10');
+          li.classList.remove('border-slate-800/90', 'bg-slate-950/70');
+        } else {
+          li.classList.remove('border-emerald-500/60', 'bg-emerald-500/10');
+          li.classList.add('border-slate-800/90', 'bg-slate-950/70');
+        }
+      });
+    }
+
+    /**
+     * Timer-Tick (alle 100ms auf Basis realer Zeitdifferenz für höchste Genauigkeit)
+     */
+    function tick() {
+      if (!state.isRunning) return;
+
+      const now = Date.now();
+      const deltaSec = (now - state.lastTickTimestamp) / 1000;
+      state.lastTickTimestamp = now;
+
+      state.remainingSec -= deltaSec;
+
+      const ceilSec = Math.ceil(state.remainingSec);
+      if (ceilSec >= 1 && ceilSec <= 3 && ceilSec !== state.lastBeepSecond) {
+        state.lastBeepSecond = ceilSec;
+        playCountdownBeep();
+      }
+
+      if (state.remainingSec <= 0) {
+        advanceToNextStep();
+      } else {
+        updateUI();
+      }
+    }
+
+    /**
+     * Wechselt zum nächsten Schritt im Ablaufplan
+     */
+    function advanceToNextStep(manualSkip = false) {
+      state.lastBeepSecond = null;
+
+      if (state.currentStepIndex + 1 < state.schedule.length) {
+        state.currentStepIndex += 1;
+        const nextStep = state.schedule[state.currentStepIndex];
+        state.remainingSec = nextStep.duration;
+        state.lastTickTimestamp = Date.now();
+        if (!manualSkip) {
+          playPhaseChangeSound(nextStep.type);
+        }
+        updateUI();
+      } else {
+        state.isRunning = false;
+        state.isFinished = true;
+        state.remainingSec = 0;
+        clearInterval(state.intervalId);
+        state.intervalId = null;
+        releaseWakeLock();
+        if (!manualSkip) {
+          playPhaseChangeSound('finished');
+        }
+        updateUI();
+        showToast('Training abgeschlossen! Starke Leistung!');
+      }
+    }
+
+    /**
+     * Startet oder setzt den Timer fort
+     */
+    function startTimer() {
+      buildSchedule();
+      if (state.schedule.length === 0) {
+        showToast('Bitte füge mindestens einer Runde eine Übung hinzu.');
+        return;
+      }
+
+      initAudioContext();
+
+      if (state.isFinished) {
+        resetTimer(false);
+      }
+
+      if (state.isRunning) return;
+
+      if (state.currentStepIndex === 0 && Math.abs(state.remainingSec - state.schedule[0].duration) < 0.2) {
+        playPhaseChangeSound('work');
+      }
+
+      state.isRunning = true;
+      state.lastTickTimestamp = Date.now();
+      clearInterval(state.intervalId);
+      state.intervalId = setInterval(tick, 100);
+      requestWakeLock();
+      updateUI();
+    }
+
+    /**
+     * Pausiert den Timer
+     */
+    function pauseTimer() {
+      state.isRunning = false;
+      clearInterval(state.intervalId);
+      state.intervalId = null;
+      releaseWakeLock();
+      updateUI();
+    }
+
+    /**
+     * Setzt den Timer auf den Anfang zurück
+     */
+    function resetTimer(notify = true) {
+      state.isRunning = false;
+      state.isFinished = false;
+      clearInterval(state.intervalId);
+      state.intervalId = null;
+      state.lastBeepSecond = null;
+
+      buildSchedule();
+      state.currentStepIndex = 0;
+      state.remainingSec = state.schedule.length > 0 ? state.schedule[0].duration : state.workSec;
+
+      releaseWakeLock();
+      updateUI();
+
+      if (notify) {
+        showToast('Timer zurückgesetzt');
+      }
+    }
+
+    /**
+     * Befüllt das Dropdown mit dem festen 8er-Übungspool
+     */
+    function populateExercisePoolSelect() {
+      dom.exercisePoolSelect.innerHTML = '';
+      EXERCISE_POOL.forEach((exercise) => {
+        const option = document.createElement('option');
+        option.value = exercise;
+        option.textContent = exercise;
+        dom.exercisePoolSelect.appendChild(option);
+      });
+    }
+
+    /**
+     * Rendert die Runden-Tabs für den Editor
+     */
+    function renderRoundTabs() {
+      ensureRoundPlansLength();
+      dom.roundTabs.innerHTML = '';
+
+      for (let i = 0; i < state.rounds; i++) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.setAttribute('role', 'tab');
+        btn.setAttribute('aria-selected', String(i === state.selectedRoundTab));
+        const count = (state.roundPlans[i] || []).length;
+        const isSelected = i === state.selectedRoundTab;
+
+        btn.className = isSelected
+          ? 'px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 text-xs font-extrabold shrink-0 transition cursor-pointer shadow-sm'
+          : 'px-3 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-300 text-xs font-semibold border border-slate-700/70 shrink-0 transition cursor-pointer';
+        btn.textContent = `Runde ${i + 1} (${count})`;
+        btn.addEventListener('click', () => {
+          state.selectedRoundTab = i;
+          renderRoundTabs();
+          renderExerciseList();
+          updateUI();
+        });
+        dom.roundTabs.appendChild(btn);
+      }
+    }
+
+    /**
+     * Rendert die Übungsliste der aktuell ausgewählten Runde (inkl. Drag & Drop)
+     */
+    function renderExerciseList() {
+      ensureRoundPlansLength();
+      const roundExercises = state.roundPlans[state.selectedRoundTab] || [];
+      dom.roundExerciseCountBadge.textContent = `${roundExercises.length} ${roundExercises.length === 1 ? 'Übung' : 'Übungen'}`;
+      dom.exerciseList.innerHTML = '';
+
+      if (roundExercises.length === 0) {
+        const emptyLi = document.createElement('li');
+        emptyLi.className = 'text-center py-6 text-xs sm:text-sm text-slate-500 border border-dashed border-slate-800 rounded-2xl';
+        emptyLi.textContent = `Keine Übungen in Runde ${state.selectedRoundTab + 1}. Wähle oben eine Übung aus.`;
+        dom.exerciseList.appendChild(emptyLi);
+        return;
+      }
+
+      roundExercises.forEach((exercise, index) => {
+        const li = document.createElement('li');
+        li.dataset.exerciseIndex = String(index);
+        li.draggable = true;
+        li.className =
+          'flex items-center justify-between gap-2 px-3 py-2.5 rounded-2xl bg-slate-950/70 border border-slate-800/90 transition-colors cursor-grab active:cursor-grabbing';
+
+        // Drag & Drop Events
+        li.addEventListener('dragstart', (e) => {
+          state.draggedExerciseIndex = index;
+          li.classList.add('opacity-50', 'border-emerald-500/60');
+          if (e.dataTransfer) {
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', String(index));
+          }
+        });
+
+        li.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+          if (state.draggedExerciseIndex !== null && state.draggedExerciseIndex !== index) {
+            li.classList.add('border-t-2', 'border-t-emerald-400');
+          }
+        });
+
+        li.addEventListener('dragleave', () => {
+          li.classList.remove('border-t-2', 'border-t-emerald-400');
+        });
+
+        li.addEventListener('drop', (e) => {
+          e.preventDefault();
+          li.classList.remove('border-t-2', 'border-t-emerald-400');
+          const fromIdx = state.draggedExerciseIndex;
+          state.draggedExerciseIndex = null;
+          if (fromIdx === null || fromIdx === index) return;
+
+          const plan = state.roundPlans[state.selectedRoundTab];
+          const [moved] = plan.splice(fromIdx, 1);
+          plan.splice(index, 0, moved);
+
+          onRoundPlanChanged(`Runde ${state.selectedRoundTab + 1} neu sortiert`);
+        });
+
+        li.addEventListener('dragend', () => {
+          state.draggedExerciseIndex = null;
+          li.classList.remove('opacity-50', 'border-emerald-500/60', 'border-t-2', 'border-t-emerald-400');
+        });
+
+        // Griff, Nummer & Name
+        const leftDiv = document.createElement('div');
+        leftDiv.className = 'flex items-center gap-2 min-w-0';
+
+        const dragHandle = document.createElement('span');
+        dragHandle.className = 'text-slate-600 hover:text-slate-400 shrink-0 select-none';
+        dragHandle.title = 'Ziehen zum Sortieren';
+        dragHandle.innerHTML =
+          '<svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M7 4a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm0 6a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm0 6a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm9-12a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm0 6a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm0 6a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0z"/></svg>';
+
+        const numSpan = document.createElement('span');
+        numSpan.className =
+          'w-6 h-6 rounded-lg bg-slate-800 text-slate-300 text-xs font-bold flex items-center justify-center shrink-0 tabular-nums';
+        numSpan.textContent = index + 1;
+
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'text-sm font-semibold text-slate-200 truncate';
+        nameSpan.textContent = exercise;
+
+        leftDiv.appendChild(dragHandle);
+        leftDiv.appendChild(numSpan);
+        leftDiv.appendChild(nameSpan);
+
+        // Aktions-Buttons (Hoch, Runter, Entfernen)
+        const actionsDiv = document.createElement('div');
+        actionsDiv.className = 'flex items-center gap-1 shrink-0';
+
+        const upBtn = document.createElement('button');
+        upBtn.type = 'button';
+        upBtn.title = 'Nach oben';
+        upBtn.disabled = index === 0;
+        upBtn.className =
+          'p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 disabled:opacity-30 disabled:pointer-events-none transition cursor-pointer';
+        upBtn.innerHTML =
+          '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7" /></svg>';
+        upBtn.addEventListener('click', () => moveExercise(index, -1));
+
+        const downBtn = document.createElement('button');
+        downBtn.type = 'button';
+        downBtn.title = 'Nach unten';
+        downBtn.disabled = index === roundExercises.length - 1;
+        downBtn.className =
+          'p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 disabled:opacity-30 disabled:pointer-events-none transition cursor-pointer';
+        downBtn.innerHTML =
+          '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" /></svg>';
+        downBtn.addEventListener('click', () => moveExercise(index, 1));
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.title = 'Übung entfernen';
+        delBtn.className =
+          'p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer';
+        delBtn.innerHTML =
+          '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>';
+        delBtn.addEventListener('click', () => removeExercise(index));
+
+        actionsDiv.appendChild(upBtn);
+        actionsDiv.appendChild(downBtn);
+        actionsDiv.appendChild(delBtn);
+
+        li.appendChild(leftDiv);
+        li.appendChild(actionsDiv);
+        dom.exerciseList.appendChild(li);
+      });
+    }
+
+    /**
+     * Gemeinsame Aktualisierung nach Änderungen an einem Rundenplan
+     */
+    function onRoundPlanChanged(toastMsg = '') {
+      saveConfigToStorage();
+      renderRoundTabs();
+      renderExerciseList();
+      if (!state.isRunning) {
+        resetTimer(false);
+      } else {
+        buildSchedule();
+        updateUI();
+      }
+      if (toastMsg) showToast(toastMsg);
+    }
+
+    /**
+     * Übung in der aktiven Runde verschieben
+     */
+    function moveExercise(index, direction) {
+      const plan = state.roundPlans[state.selectedRoundTab];
+      const newIndex = index + direction;
+      if (!plan || newIndex < 0 || newIndex >= plan.length) return;
+
+      const [moved] = plan.splice(index, 1);
+      plan.splice(newIndex, 0, moved);
+      onRoundPlanChanged();
+    }
+
+    /**
+     * Übung aus der aktiven Runde entfernen
+     */
+    function removeExercise(index) {
+      const plan = state.roundPlans[state.selectedRoundTab];
+      if (!plan) return;
+      if (plan.length <= 1) {
+        showToast('Mindestens eine Übung pro Runde wird benötigt.');
+        return;
+      }
+      plan.splice(index, 1);
+      onRoundPlanChanged('Übung entfernt');
+    }
+
+    /**
+     * Übernimmt Änderungen aus den Eingabefeldern
+     */
+    function syncSettingsFromInputs() {
+      const rounds = Math.max(1, Math.min(50, parseInt(dom.roundsInput.value, 10) || 1));
+      const workSec = Math.max(5, Math.min(600, parseInt(dom.workInput.value, 10) || 5));
+      const restSec = Math.max(0, Math.min(600, parseInt(dom.restInput.value, 10) || 0));
+      const roundRestSec = Math.max(0, Math.min(600, parseInt(dom.roundRestInput.value, 10) || 0));
+
+      dom.roundsInput.value = rounds;
+      dom.workInput.value = workSec;
+      dom.restInput.value = restSec;
+      dom.roundRestInput.value = roundRestSec;
+
+      state.rounds = rounds;
+      state.workSec = workSec;
+      state.restSec = restSec;
+      state.roundRestSec = roundRestSec;
+
+      ensureRoundPlansLength();
+      saveConfigToStorage();
+      renderRoundTabs();
+      renderExerciseList();
+
+      if (!state.isRunning) {
+        resetTimer(false);
+      } else {
+        buildSchedule();
+        updateUI();
+      }
+    }
+
+    // Event-Listener: Start / Pause / Reset / Weiter
+    dom.startPauseBtn.addEventListener('click', () => {
+      if (state.isRunning) {
+        pauseTimer();
+      } else {
+        startTimer();
+      }
+    });
+
+    dom.resetBtn.addEventListener('click', () => {
+      resetTimer(true);
+    });
+
+    dom.skipBtn.addEventListener('click', () => {
+      if (state.isFinished) return;
+      advanceToNextStep(true);
+      showToast('Abschnitt übersprungen');
+    });
+
+    // Event-Listener: Stummschaltung
+    dom.muteBtn.addEventListener('click', () => {
+      state.isMuted = !state.isMuted;
+      if (state.isMuted) {
+        dom.soundOnIcon.classList.add('hidden');
+        dom.soundOffIcon.classList.remove('hidden');
+        dom.muteLabel.textContent = 'Ton aus';
+        showToast('Signaltöne stummgeschaltet');
+      } else {
+        dom.soundOnIcon.classList.remove('hidden');
+        dom.soundOffIcon.classList.add('hidden');
+        dom.muteLabel.textContent = 'Ton an';
+        initAudioContext();
+        playCountdownBeep();
+        showToast('Signaltöne aktiviert');
+      }
+    });
+
+    // Event-Listener: Stepper-Buttons (+/-)
+    document.querySelectorAll('.stepper-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const input = document.getElementById(btn.dataset.target);
+        const step = parseInt(btn.dataset.step, 10);
+        const currentVal = parseInt(input.value, 10) || 0;
+        const min = parseInt(input.min, 10);
+        const max = parseInt(input.max, 10);
+        input.value = Math.max(min, Math.min(max, currentVal + step));
+        syncSettingsFromInputs();
+      });
+    });
+
+    // Event-Listener: Direkte Zahleneingabe
+    [dom.roundsInput, dom.workInput, dom.restInput, dom.roundRestInput].forEach((input) => {
+      input.addEventListener('change', syncSettingsFromInputs);
+    });
+
+    // Event-Listener: Standardwerte wiederherstellen
+    dom.restoreDefaultsBtn.addEventListener('click', () => {
+      state.rounds = DEFAULTS.rounds;
+      state.workSec = DEFAULTS.workSec;
+      state.restSec = DEFAULTS.restSec;
+      state.roundRestSec = DEFAULTS.roundRestSec;
+      state.roundPlans = DEFAULTS.roundPlans.map((plan) => [...plan]);
+      state.selectedRoundTab = 0;
+
+      dom.roundsInput.value = state.rounds;
+      dom.workInput.value = state.workSec;
+      dom.restInput.value = state.restSec;
+      dom.roundRestInput.value = state.roundRestSec;
+
+      saveConfigToStorage();
+      renderRoundTabs();
+      renderExerciseList();
+      resetTimer(false);
+      showToast('Standardwerte (3 Runden, 45s/15s/45s) wiederhergestellt');
+    });
+
+    // Event-Listener: Rundenplan kopieren & mischen
+    dom.copyRoundToAllBtn.addEventListener('click', () => {
+      ensureRoundPlansLength();
+      const source = [...state.roundPlans[state.selectedRoundTab]];
+      state.roundPlans = state.roundPlans.map(() => [...source]);
+      onRoundPlanChanged(`Plan von Runde ${state.selectedRoundTab + 1} auf alle Runden kopiert`);
+    });
+
+    dom.copyRoundToNextBtn.addEventListener('click', () => {
+      ensureRoundPlansLength();
+      if (state.selectedRoundTab >= state.rounds - 1) {
+        showToast('Es gibt keine weitere Runde nach dieser Runde.');
+        return;
+      }
+      const nextIdx = state.selectedRoundTab + 1;
+      state.roundPlans[nextIdx] = [...state.roundPlans[state.selectedRoundTab]];
+      onRoundPlanChanged(`Plan auf Runde ${nextIdx + 1} kopiert`);
+    });
+
+    dom.shuffleRoundBtn.addEventListener('click', () => {
+      const plan = state.roundPlans[state.selectedRoundTab];
+      if (!plan || plan.length < 2) {
+        showToast('Mindestens 2 Übungen zum Mischen nötig.');
+        return;
+      }
+      for (let i = plan.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [plan[i], plan[j]] = [plan[j], plan[i]];
+      }
+      onRoundPlanChanged(`Runde ${state.selectedRoundTab + 1} zufällig gemischt`);
+    });
+
+    // Event-Listener: Übung aus Pool hinzufügen
+    dom.addExerciseForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = dom.exercisePoolSelect.value;
+      if (!EXERCISE_POOL.includes(name)) return;
+
+      ensureRoundPlansLength();
+      state.roundPlans[state.selectedRoundTab].push(name);
+      onRoundPlanChanged(`„${name}“ zu Runde ${state.selectedRoundTab + 1} hinzugefügt`);
+    });
+
+    // Event-Listener: Wake Lock Schalter
+    dom.wakeLockToggle.addEventListener('change', (e) => {
+      state.keepScreenAwake = e.target.checked;
+      saveConfigToStorage();
+      if (state.keepScreenAwake) {
+        state.wakeLockBlocked = false;
+        if (state.isRunning) {
+          requestWakeLock();
+        } else {
+          updateWakeLockUI();
+        }
+        showToast('Display-Schutz aktiviert');
+      } else {
+        releaseWakeLock();
+        showToast('Display-Schutz deaktiviert');
+      }
+    });
+
+    // Event-Listener: Wake Lock bei Rückkehr zum Tab automatisch erneuern
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && state.isRunning && state.keepScreenAwake) {
+        requestWakeLock();
+      }
+    });
+
+    // Tastatursteuerung: Leertaste für Start/Pause
+    document.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'SELECT') {
+        e.preventDefault();
+        if (state.isRunning) {
+          pauseTimer();
+        } else {
+          startTimer();
+        }
+      }
+    });
+
+    // Initialisierung beim Laden der Seite
+    window.addEventListener('DOMContentLoaded', () => {
+      populateExercisePoolSelect();
+      loadConfigFromStorage();
+
+      dom.roundsInput.value = state.rounds;
+      dom.workInput.value = state.workSec;
+      dom.restInput.value = state.restSec;
+      dom.roundRestInput.value = state.roundRestSec;
+
+      if (!state.wakeLockSupported) {
+        dom.wakeLockToggle.checked = false;
+        dom.wakeLockToggle.disabled = true;
+        state.keepScreenAwake = false;
+      } else {
+        dom.wakeLockToggle.checked = state.keepScreenAwake;
+      }
+
+      renderRoundTabs();
+      renderExerciseList();
+      updateWakeLockUI();
+      resetTimer(false);
+    });
+  </script>
+</body>
+</html>
